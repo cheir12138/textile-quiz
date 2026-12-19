@@ -89,7 +89,18 @@
   .pair-chip{display:inline-block;background:var(--chip);color:var(--indigo-deep);
     font-weight:800;font-size:15px;border-radius:999px;padding:6px 14px}
   .pair-chip i{font-style:normal;color:var(--thread);padding:0 3px}
-  .qtext{font-size:21px;font-weight:800;line-height:1.45;margin:2px 0 18px}
+  .qtext{font-size:21px;font-weight:800;line-height:1.45;margin:2px 0 14px}
+  .hint-row{margin:0 0 14px}
+  .btn-hint{border:2px solid var(--indigo);background:transparent;
+    color:var(--indigo-deep);border-radius:999px;font-size:15px;
+    font-weight:800;padding:8px 18px;min-height:44px}
+  .btn-hint[aria-expanded="true"]{background:var(--indigo);color:#fff}
+  @media (prefers-color-scheme: dark){.btn-hint[aria-expanded="true"]{color:#0d1622}}
+  .hint-panel{background:var(--chip);border:1px dashed var(--indigo);
+    border-radius:14px;padding:14px 16px;margin:0 0 14px}
+  .hint-panel p{margin:0;font-size:15.5px;line-height:1.75}
+  .hint-panel .hint-label{display:block;font-weight:900;color:var(--thread);
+    font-size:13.5px;letter-spacing:.08em;margin-bottom:5px}
   .opts{display:grid;gap:12px}
   .opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;
     background:var(--card);color:var(--ink);border:2px solid var(--line);
@@ -111,6 +122,10 @@
   .explain .verdict{font-weight:900;font-size:17px;line-height:1.5;margin-bottom:8px}
   .explain.ok .verdict{color:var(--good)} .explain.no .verdict{color:var(--bad)}
   .explain .conclusion{margin:0;font-weight:700;line-height:1.7}
+  .explain .example{margin:10px 0 0;line-height:1.75}
+  .explain .example strong,.wrong-item .why .example-line strong{
+    color:var(--teal);font-weight:900}
+  .wrong-item .why .example-line{display:block;margin-top:10px;line-height:1.75}
   .explain .detail{margin:10px 0 0;line-height:1.85;text-align:justify}
   .explain .detail strong,.wrong-item .why strong{color:var(--indigo-deep);font-weight:800}
   .btn-toggle{display:inline-block;margin-top:12px;border:0;background:transparent;
@@ -224,6 +239,7 @@
     <ul class="rules">
       <li>每局从 50 个考点中抽 12 个，简单、中等、困难各 4 题，比例固定，顺序完全打乱；同一组选项不会在一局里出现两次。</li>
       <li>每个考点的三档题考三个不同侧面：简单认结构与定义，中等辨机制与后果，困难给真实情境让你判断。</li>
+      <li>术语看不懂时，答题前可点「提示」，用生活例子帮你理解区别，不直接给答案。</li>
       <li>答到一半刷新或切后台也没关系，进度会自动保存，回来点「继续上局」接着答。</li>
       <li>电脑上可以用键盘答题：按 1–4 或 A–D 选答案，按回车进入下一题。</li>
       <li>考前没时间刷题？点「概念对照卡」，50 组概念一页对照扫完，约 5 分钟。</li>
@@ -244,18 +260,27 @@
     </div>
     <div class="card">
       <p class="qtext" id="q-text" tabindex="-1"></p>
+      <div class="hint-row" id="hint-row">
+        <button class="btn-hint" id="btn-hint" type="button"
+                aria-expanded="false" aria-controls="hint-panel">提示 · 看生活例子</button>
+      </div>
+      <div class="hint-panel hidden" id="hint-panel">
+        <span class="hint-label">生活例子</span>
+        <p id="hint-text" aria-live="polite"></p>
+      </div>
       <div class="opts" id="q-opts"></div>
       <div class="explain hidden" id="explain">
         <span class="pair-chip" id="explain-pair"></span>
         <div class="verdict" id="explain-verdict"></div>
         <p class="conclusion" id="explain-conclusion" aria-live="polite"></p>
+        <p class="example" id="explain-example"></p>
         <button class="btn-toggle" id="btn-toggle-detail" type="button"
                 aria-expanded="false" aria-controls="explain-text">展开原理解析 ▸</button>
         <p class="detail hidden" id="explain-text"></p>
       </div>
       <button class="btn-primary btn-next hidden" id="btn-next" type="button">下一题</button>
     </div>
-    <p class="kbd-hint">键盘：1–4 / A–D 选答案，回车下一题</p>
+    <p class="kbd-hint">键盘：1–4 / A–D 选答案，H 看提示，回车下一题</p>
   </section>
 
   <!-- ===== 概念对照卡屏 ===== -->
@@ -931,6 +956,63 @@ var CARD_META = [
   {cat:"性能", key:"小变形刚性斜率 vs 拉断比强度", trap:"挺括看模量，耐拉看强度；模量高不等于强度高。"}
 ];
 
+/* 提示与例子：与 TOPICS 一一对应，覆盖全部 50 组概念对。
+   hint 在答题前点「提示」才显示：用生活类比匿名讲清两侧区别，
+   不点名概念对、不出现任一选项原文、不直接指向正确选项；
+   example 在答完的解析区显示，补一句具体例子。 */
+var TOPIC_HINTS = [
+  {hint:"想想茶水泡进海绵，和彩色粉末靠胶水粘在纸面上：前者颜色进到材料里面，后者只停在外层，摸起来、摩擦时的表现都会不一样。", example:"涂料印花的图案摸起来偏硬、揉搓后容易发白，是颜料层停在布面；普通染色棉布的染料在纤维内部，手感更柔软。"},
+  {hint:"想象编席子时每根都一上一下交叉，和让一根线多跨过几根再交叉：交叉越频繁越锁得紧，跨得越长表面越容易出现斜向纹路、手感越松软。", example:"衬衫和帆布常用平纹，结实耐磨；牛仔布是斜纹，表面能看到明显的斜向纹路。"},
+  {hint:"想象用带小钩的梳子反复把一团棉絮勾连压实，和用水流冲着棉絮让纤维彼此缠住：前者做出的垫子更厚实，后者更蓬松柔和。", example:"土工布、过滤毡常用针刺布，要的是厚实支撑；湿巾和医用敷料常用水刺布，要的是柔软亲肤。"},
+  {hint:"想象把衣服长时间泡在茶水里慢慢上色，和把布快速蘸一下再用滚筒挤掉多余液体、接着烘干固色：前者灵活但慢，后者像流水线一样快，但每批调整起来更麻烦。", example:"小批量多颜色的订单常用浸染灵活换色；几万米同色布赶交期时，轧染的连续生产线速度快得多。"},
+  {hint:"想象用一根根长面条铺成一张网，和把棉花糖吹成极细的丝絮堆成一层：长条的网更能承重耐撕，细丝絮的孔隙更小、更容易拦住小颗粒，但本身很脆弱。", example:"口罩的内外层是纺粘布负责支撑耐撕，中间的熔喷布负责过滤，所以要夹在中间受保护。"},
+  {hint:"想象织毛衣时一根线横着一圈圈绕，和许多根线同时竖着、彼此交叉套住：前者弹性大但勾破后容易一溜脱开，后者像一张锁住的网、形状更稳。", example:"毛衣勾破后沿纵行跑线，多是纬编；蕾丝和网眼布花型稳定不易脱散，多用经编。"},
+  {hint:"想象梳头发时把短碎发和打结处仔细挑掉、只留长而整齐的头发，和大致梳顺就扎起来：前者更光洁、能做更细的造型，但挑掉的东西多、成本高；后者省事便宜，却更容易毛躁。", example:"高档衬衫常用精梳棉纱，纱面光洁、毛羽少；普通棉布用普梳纱，成本低但毛羽相对多。"},
+  {hint:"想象把一束棉条慢慢拧成一根整齐的绳子，和把散开的棉絮吹进一个高速旋转的小杯子里卷成线：前者拧得整齐、更结实但慢，后者速度快、卷装大，却容易有弯折、没那么结实。", example:"高支细纱多用环锭纺，强力和纱面更好；牛仔布的中粗纱常用气流纺，看重产量和成本。"},
+  {hint:"想象一排线每隔几根就交叉一次、交叉点连成斜线，和一排线长长地平铺在表面、只偶尔交叉一次：平铺越长表面越光滑发亮，但也越容易被钩住拉丝。", example:"缎面睡衣光泽柔和但容易勾丝，斜纹工作服则耐磨得多，表面还有斜向纹路。"},
+  {hint:"想象一张纸只朝一面弯、边缘自然卷起来，和把纸正反交替折成风琴褶、能横向拉开又收回：前者简单轻薄，后者弹性好、边缘平整。", example:"普通 T 恤面料多是纬平针，裁剪时布边容易卷；袜口和袖口用罗纹，能撑开又能收紧。"},
+  {hint:"想象贴纸靠粘性贴在墙上、遇水容易翘起脱落，和把颜料与墙面材料真正结合成一体、洗也洗不掉：前者操作简单，后者牢固但施工条件要控制好。", example:"棉 T 恤多次水洗不褪色，多半用了活性染料；直接染料上染简单，但水洗容易掉色。"},
+  {hint:"先看纤维本身：一类纤维表面疏水、没有可结合的位点，要靠高温让小分子钻进去再锁住；另一类纤维带有可带正电的基团，在酸性环境里能把带负电的色料吸住。", example:"涤纶运动服要用分散染料高温染色；羊毛衫和锦纶则常用酸性染料在酸性浴中上染。"},
+  {hint:"想象一块吸水性很强的海绵和一件塑料雨衣：前者吸湿透气、穿着舒服，但吸饱水后容易变软变形；后者不吸水、干得快、形状稳，却容易闷热起静电。", example:"粘胶夏装吸湿透气但洗后容易变形；涤纶运动服快干挺括，湿了也不易变形。"},
+  {hint:"把一根拧过的绳子竖起来看表面斜纹：斜纹方向像哪个英文字母的中间一笔，就是哪一种；合股时反着拧，能抵消绳子自己想退开的劲儿。", example:"棉单纱常用 Z 捻，合股时多反向用 S 捻，防止纱线扭结、布面歪斜。"},
+  {hint:"想象把散棉絮放进旋转的小杯子里卷成线，和用旋转的气流把外层纤维吹得缠绕在中间一束直纤维外面：后者没有高速转动的部件，速度可以更高、表面毛羽更少，但对原料整齐度更挑剔。", example:"原料纤维长度整齐时，涡流纺能高速纺出少毛羽的纱；气流纺靠转杯成纱，强力相对偏低。"},
+  {hint:"想象一杯水倒进干海绵：一个算法拿干海绵的重量作分母，看它吸了多少水；另一个拿吸水后整块海绵的重量作分母，看水占了几成。分母不同，同一个含水状态算出的数字就不同。", example:"湿重 110 克、干重 100 克时，回潮率是 10%，含水率约 9.1%，贸易计重用公定回潮率消除含水争议。"},
+  {hint:"想象比较绳子粗细有两种办法：固定量出同样长的一段来称重，越重越粗；或者固定一团同样重的材料看能拉出多长，拉得越长反而越细。先问固定的是长度还是重量，就不会把方向记反。", example:"20 tex 比 10 tex 粗一倍，而 40 支比 20 支细，两个指标的方向正好相反。"},
+  {hint:"想象拧毛巾：只数拧了几圈还不够，粗毛巾拧同样圈数表面斜得更厉害。要公平比较粗细不同的纱拧得紧不紧，得把粗细也算进去；拧过头时，强力反而会下降。", example:"两根纱捻回数相同，粗纱表面纤维倾斜更厉害，所以比较加捻程度要看捻系数而不是只看捻度。"},
+  {hint:"想象栅栏：只数一米内有几根栏杆，还不知道缝隙大小；栏杆越粗，遮挡的面积越大、越不透光。数根数和算覆盖面积，是两回事。", example:"两块布根数相同，用粗纱的那块紧度大、更厚实不透气，用细纱的那块更疏松透光。"},
+  {hint:"两者都用到碱，但对象完全不同：一边是让棉纤维吸碱膨胀、变圆变亮，纤维本身不被溶解；另一边是让碱慢慢腐蚀合成纤维的表面、把它变细变柔和，处理过头会明显变弱。", example:"高档棉衬衫经丝光后光泽和强力提高；涤纶经碱减量后手感滑爽、仿真丝，但过头强力会下降。"},
+  {hint:"想象图案是编织时就织进布里的花纹，和先有一块白布、再把图案印到表面：前者翻到背面也能看到互补的花纹、摸起来有凹凸；后者正面清晰、背面明显变淡，换图案也快得多。", example:"高档床品的提花花纹立体、正反都有花；快时尚服装的印花图案换得快、成本低，但反面明显变淡。"},
+  {hint:"分清三件事：水滴能不能在表面铺开，是表面爱不爱水；纤维能不能从空气里存住水汽，是存水能力；汗水能不能沿细小通道被搬到外表面蒸发，是搬运能力。三者可以不一致。", example:"棉 T 恤亲水吸湿好但存水多、干得慢；异形截面涤纶吸湿差，却能靠毛细结构导湿速干。"},
+  {hint:"想象一盒铅笔：铅笔排得整整齐齐、紧紧堆在一起，是一回事；铅笔都朝同一个方向指，是另一回事。堆砌规整和方向一致都能让材料更结实，但机制不同，染色难易也不同。", example:"涤纶丝拉伸后取向度提高、强力大增；热定型使结晶度提高，尺寸更稳但染色更难。"},
+  {hint:"两者都是固定长度称重、数字越大越粗，区别只在量多长一段：一种以九千米为基准、常用于连续长丝，另一种以一千米为基准、常用于短纤维纱。看到单位先想基准长度。", example:"150D 涤纶丝约等于 16.7 tex，75D 则更细；棉纱细度通常用特克斯表示。"},
+  {hint:"按亲水程度排：动物毛纤维带很多亲水基团、吸湿最强，再生纤维素次之，棉再次之，合成聚酯几乎不吸水。记住这个顺序，四个数值就不会串位。", example:"公定回潮率羊毛 15%、粘胶 13%、棉 8.5%、涤纶仅 0.4%，干重 100 千克的棉公定重量约 108.5 千克。"},
+  {hint:"按时间线想：织布前先给经纱穿一层保护衣防磨断；织成布后要先把这层保护衣洗掉，再用热碱去掉天然杂质让布吸水，最后才去掉天然色素提高白度。顺序反了，药液就渗不进去。", example:"坯布染前前处理顺序是退浆、煮练、漂白；上浆是织造前保护经纱的工序，不在染整清除之列。"},
+  {hint:"两种变小机制不同：棉布下水后纤维吸水膨胀、织物收紧；羊毛表面有鳞片，湿热摩擦时纤维会单向爬行、纠缠成毡，变小变厚且很难恢复。先分清是哪种纤维、哪种机制。", example:"棉织物防缩靠预缩或树脂交联；羊毛衫机洗变小变厚是毡化，要靠防毡缩处理鳞片。"},
+  {hint:"想象拉断一根粗绳和一根细绳：粗绳需要的力天然更大，但不代表材料本身更好。要比材料优劣，得把拉断的力除以粗细，换算成每单位粗细能承受多少。", example:"甲纱 20 tex 强力 300 cN，比强度 15 cN/tex；乙纱 30 tex 强力 360 cN，比强度只有 12，乙强力大但材料利用更差。"},
+  {hint:"分清颜色是怎么丢的：下水洗后整体变淡、还沾到别的衣服上，是一类问题；蹭到鞋、包、皮肤上留下颜色，是另一类。表面浮色多时，后者往往更明显，湿着蹭通常比干蹭更严重。", example:"深色裤子蹭白白鞋是耐摩擦牢度差；洗后整体变淡、沾到白布上是耐洗色牢度差。"},
+  {hint:"想象一张只朝一面弯的纸，边缘自然卷起来；再想象正反两面互相抵消的折纸，平整厚实、弹性回复也好。卷边不一定是质量问题，可能只是结构必然。", example:"纬平针是典型单面针织，布边容易卷；罗纹和棉毛布是双面针织，平整厚实不卷边。"},
+  {hint:"两者都要先变成可溶状态钻进棉纤维、再变回不溶状态锁在里面，所以洗不掉。区别在档次：一种色谱齐全鲜艳、牢度优异但贵；另一种以深色为主、便宜，但怕氯漂、存放不当还会让棉变脆。", example:"高档工装的鲜艳蓝色常用还原染料；便宜的黑色棉布常用硫化染料，但长期存放可能脆损。"},
+  {hint:"一个管吸水、一个管白度：先用热碱去掉蜡质果胶等疏水杂质，布才能均匀吸水；再用氧化剂破坏天然色素，布才变白。吸水不匀和发黄，是两个不同的问题。", example:"坯布滴水扩散慢是煮练不到位，白度发黄是漂白不足，前处理要先煮练后漂白。"},
+  {hint:"想象一根连续不断的钓鱼线，和许多短棉絮拧成的棉线：前者表面光滑、几乎没有毛头；后者靠拧紧抱合，表面有毛羽，却蓬松亲肤。", example:"里料常用长丝纱，光滑耐磨少毛羽；棉纱是短纤纱，毛羽较多但手感蓬松亲肤。"},
+  {hint:"看混合发生在哪一层：是把两种纤维先拌在一起再纺成一根纱，还是经纱用一种、纬纱用另一种织成布。前者每根纱成分都一样，后者两个方向性能可以不同。", example:"涤棉混纺纱每根纱都含涤和棉；棉经涤纬的交织布，经纬两个方向性能可以不同。"},
+  {hint:"分清穿过布的是什么：风能不能穿过孔隙，是一回事；汗汽能不能以水蒸气形式扩散出去，是另一回事。没有明显孔隙的膜，也可能只让水汽分子通过。", example:"防水冲锋衣不透风却能排出汗汽，是透湿不透气；闷热感要透气和透湿一起看。"},
+  {hint:"摩擦后有两种后果：短纤维头滑出来纠缠成小球，布面看着毛糙；或者材料被磨薄直至破洞。前者看表面小球，后者看损耗破损，耐磨好不等于不起球。", example:"涤棉混纺耐磨达标却满身小球，是涤纶锚住了毛球；袖口磨薄破洞则是耐磨性差。"},
+  {hint:"跟踪染料走到哪一步：先看它有多少离开染液、吸附到布上；再看洗掉浮色后，最终有多少真正牢固结合、洗不掉。染色时颜色深，不代表洗后还能留住。", example:"投入染料 100 份、染浴剩 20 份、水洗后牢固结合 60 份，上染率八成、固色率六成。"},
+  {hint:"一个管一池子水：泡染时染液和布的重量比；一个管挤完带走多少水：布经过滚筒挤压后，带走的液体占干布重量的比例。先分清是泡染还是挤压带液。", example:"干布 100 千克轧后湿重 170 千克，轧余率约 70%；浴比 1∶10 表示 1 千克布用 10 千克染液。"},
+  {hint:"想象橡皮筋：能拉多长才断，和松手后能不能弹回原长，是两回事。有些材料拉得很长却回不来，穿久了就会松垮鼓包。", example:"运动裤要反复拉伸后仍贴身不鼓包，看弹性回复率；断裂伸长率只说明拉断前能伸多长。"},
+  {hint:"先认清标尺再看数字：洗涤、摩擦这类一般牢度满分是五级，日晒牢度满分是八级。同样写着五级，一个是满级，另一个只是中上，不能直接比较。", example:"报告写耐洗 5 级是满级，耐光 5 级只是中上；窗帘耐光 7 级才算优良。"},
+  {hint:"一个管表面、一个管浆膜：布面毛茸茸、图案边缘发虚，是表面毛头的问题；吸水染色不匀、药液渗不进去，是经纱上那层浆没洗干净的问题。", example:"印花边缘发虚、布面毛茸茸要加强烧毛；吸水染色不匀先查退浆是否干净。"},
+  {hint:"先分清方向：沿布宽方向数的是竖向的经纱根数，沿布长方向数的是横向的纬纱根数。规格表里前一个数对应经向，后一个数对应纬向。", example:"规格 133×72 中，133 是经密、72 是纬密，多数织物经密大于纬密。"},
+  {hint:"想象头发：散开翘起的碎发头，和缠死的发结，是两回事。前者让表面发毛、容易起球；后者染色时不吸色，会在布面上留下白点疵点。", example:"高档衬衫纱用精梳去除棉结，减少染色白点；毛羽过多则布面发毛、印花不清晰。"},
+  {hint:"看上色范围：整幅布均匀变成一种颜色，和只在有图案的地方上色、底色不变，是两种加工。同一块布也可以先染底色、再在上面做图案。", example:"整幅藏青色无图案靠染色；白坯上多彩图案、底色仍白靠印花，也可先染底色再印花。"},
+  {hint:"手感软和不皱是两回事：一种是在纤维表面涂一层润滑膜、减少摩擦，洗几次效果会减弱；另一种是把棉纤维内部的分子链交联锁住，折了能回复，但可能变硬、强力下降。", example:"衬衫洗后免烫保形靠抗皱整理；手感滑爽蓬松靠柔软整理，两者常配合使用。"},
+  {hint:"想象荷叶和雨衣：荷叶上水成珠滚落，但孔隙还在，水压大或久淋就会渗；雨衣靠一层膜挡住液态水、只放水蒸气出去，能防暴雨又排汗，但更贵、更不透气。", example:"日常外套防小雨泼溅用拒水整理即可；长时间暴雨的冲锋衣靠防水透湿膜挡雨排汗。"},
+  {hint:"两者都是阻力，但挡的东西不同：一个挡热量、决定保不保暖，蓬松含空气越多越大；一个挡水蒸气、决定汗汽排不排得出去。保暖的衣服理想状态是前者大、后者小。", example:"羽绒服蓬松含静止空气、热阻大所以保暖；湿阻大的面料汗汽排不出去、闷热难受。"},
+  {hint:"一个是综合分、一个是单项分：气流仪测出的数值同时受纤维粗细和胞壁厚薄影响，数值低可能是纤维细、也可能是没长成熟；单看成熟程度，要看胞壁增厚了多少。", example:"马克隆值约 3.7–4.2 较好，配棉不一致染色易出色差；未成熟棉胞壁薄，染色白点多。"},
+  {hint:"一个是原料的先天属性：原棉里短纤维占多少；一个是工艺的选择结果：精梳时主动挑掉落下的棉占多少。挑得越狠纱越好，但原料损耗和成本也越高。", example:"原棉短绒率高，成纱毛羽多、强力差；精梳落棉率高说明挑得狠、纱质好但成本高。"},
+  {hint:"看拉伸的哪一段：刚开始拉时硬不硬、挺不挺括，是一回事；拉到断时能承受多大负荷，是另一回事。挺括看前者，耐拉耐磨看后者。", example:"涤纶模量和强度都较高、挺括耐拉；羊毛模量低、柔软弹性好，但断裂强度较低。"}
+];
+
 var RUN_TOTAL = 12;               /* 每局抽 12 个考点，不再 20 个全出 */
 var LETTERS = ["A","B","C","D"];
 var SAVE_KEY = "fangzhi-quiz-save-v2";
@@ -1102,6 +1184,19 @@ function retryWrong(){
 
 function total(){ return state.deck.length; }
 
+/* 提示：答题前可展开生活例子，答完后收起（解析区另有具体例子） */
+function setHintExpanded(expanded){
+  $("hint-panel").classList.toggle("hidden", !expanded);
+  var btn = $("btn-hint");
+  btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+  btn.textContent = expanded ? "收起提示" : "提示 · 看生活例子";
+}
+function resetHint(topicIdx){
+  $("hint-text").textContent = TOPIC_HINTS[topicIdx].hint;
+  $("hint-row").classList.remove("hidden");
+  setHintExpanded(false);
+}
+
 function renderQuestion(){
   var entry = state.deck[state.pos];
   var variant = variantOf(entry);
@@ -1114,8 +1209,10 @@ function renderQuestion(){
   $("progress-bar").setAttribute("aria-valuemax", String(total()));
   updateProgress(state.answered ? state.pos + 1 : state.pos);
 
-  /* 答题前不显示概念对提示，概念对只在答完的解析里出现 */
+  /* 答题前不显示概念对提示，概念对只在答完的解析里出现；
+     「提示」按钮只给生活类比，不点名概念对、不含选项原文 */
   $("q-text").textContent = variant[0];
+  resetHint(entry.topic);
   var explain = $("explain");
   explain.classList.add("hidden");
   explain.classList.remove("ok", "no");
@@ -1213,7 +1310,15 @@ function showAnswer(entry, idx, restored){
       "这题错在把「" + topic.pair.join("」和「") + "」弄混了：";
   }
   $("explain-conclusion").textContent = topic.conclusion;
+  var exampleEl = $("explain-example");
+  exampleEl.textContent = "";
+  var exampleLabel = document.createElement("strong");
+  exampleLabel.textContent = "具体例子：";
+  exampleEl.appendChild(exampleLabel);
+  exampleEl.appendChild(document.createTextNode(TOPIC_HINTS[entry.topic].example));
   renderRich($("explain-text"), topic.explain);
+  $("hint-row").classList.add("hidden");
+  setHintExpanded(false);
   setDetailExpanded(!right);
 
   var explain = $("explain");
@@ -1323,7 +1428,13 @@ function showResult(){
       concl.textContent = topic.conclusion;
       var detail = document.createElement("span");
       renderRich(detail, topic.explain);
-      why.appendChild(concl); why.appendChild(detail);
+      var exampleLine = document.createElement("span");
+      exampleLine.className = "example-line";
+      var exampleLabel = document.createElement("strong");
+      exampleLabel.textContent = "具体例子：";
+      exampleLine.appendChild(exampleLabel);
+      exampleLine.appendChild(document.createTextNode(TOPIC_HINTS[w.entry.topic].example));
+      why.appendChild(concl); why.appendChild(detail); why.appendChild(exampleLine);
       item.appendChild(chip); item.appendChild(wq);
       item.appendChild(your); item.appendChild(ans); item.appendChild(why);
       list.appendChild(item);
@@ -1472,6 +1583,9 @@ $("btn-resume").addEventListener("click", resumeGame);
 $("btn-restart").addEventListener("click", startGame);
 $("btn-retry-wrong").addEventListener("click", retryWrong);
 $("btn-next").addEventListener("click", nextQuestion);
+$("btn-hint").addEventListener("click", function(){
+  setHintExpanded($("hint-panel").classList.contains("hidden"));
+});
 $("btn-toggle-detail").addEventListener("click", function(){
   setDetailExpanded($("explain-text").classList.contains("hidden"));
 });
@@ -1500,6 +1614,11 @@ document.addEventListener("keydown", function(e){
   if (!state || $("screen-quiz").classList.contains("hidden")) return;
   if (!state.answered){
     var k = e.key.toLowerCase();
+    if (k === "h"){
+      e.preventDefault();
+      setHintExpanded($("hint-panel").classList.contains("hidden"));
+      return;
+    }
     var idx = "1234".indexOf(k);
     if (idx < 0) idx = "abcd".indexOf(k);
     if (idx >= 0 && idx < optionBtns.length){
